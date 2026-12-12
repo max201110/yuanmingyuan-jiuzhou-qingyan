@@ -14,6 +14,17 @@
 
 两版成片用同一条相机轨迹分别渲染，最后半秒定格。视频采用 H.264，音频为 AAC 48 kHz 双声道。下载后可直接播放，或将两份 MP4 放入 `playback/`，打开 `play.html` 播放流畅版，在地址末尾加 `#4k` 切换至 4K。
 
+### 本地完善版播放器
+
+在 Windows PowerShell 中从仓库根目录启动本地播放器：
+
+```powershell
+. .\location.ps1
+python -m http.server 8765 --directory .
+```
+
+然后打开 <http://127.0.0.1:8765/playback/play.html>。播放器默认使用 60fps 流畅版，可在右上角切换 4K/24fps 电影版；切换会保留当前播放时间。也可以直接访问 <http://127.0.0.1:8765/playback/play.html#4k> 启动 4K 版。不要直接双击 HTML 文件，否则浏览器可能限制本地视频加载。
+
 [精细 Blender 工程](https://github.com/max201110/yuanmingyuan-jiuzhou-qingyan/releases/download/v1.0.0/palace.blend) 与两版成片均在 [v1.0.0](https://github.com/max201110/yuanmingyuan-jiuzhou-qingyan/releases/tag/v1.0.0) 中，下载校验值见 [SHA256SUMS](SHA256SUMS)。白模 [axis.blend](axis.blend) 和 [环境音轨](audio/ambient.wav) 随源码提供。
 
 ## 制作与复现

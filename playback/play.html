@@ -1,7 +1,156 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>九州清晏</title><style>*{margin:0;background:#000}video{display:block;width:100vw;height:100vh;object-fit:contain}</style><video id="film" preload="auto" controls playsinline autoplay src="preview60.mp4"></video><script>
-const film=document.querySelector('video');if(location.hash==='#4k')film.src='cinema24.mp4';
-function stats(){const q=film.getVideoPlaybackQuality();document.title=`九州清晏 ${film.currentTime.toFixed(2)}s | ${q.totalVideoFrames} 帧 | 掉帧 ${q.droppedVideoFrames}`;}
-film.ontimeupdate=stats; film.onended=stats;film.ondblclick=()=>document.fullscreenElement?document.exitFullscreen():film.requestFullscreen();
-window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();film.paused?film.play():film.pause()}});
-film.play().catch(()=>{document.title='九州清晏 - 点击播放'});
-</script></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>九州清晏 · 流畅版</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;color:#eee;background:#080a0b}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;background:#080a0b;overflow:hidden}
+body{display:grid;place-items:center}
+.stage{position:relative;width:100vw;height:100vh;background:#000;overflow:hidden}
+video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.topbar,.bottombar{position:absolute;left:0;right:0;display:flex;align-items:center;gap:10px;padding:14px 18px;transition:opacity .25s ease,transform .25s ease;z-index:2}
+.topbar{top:0;background:linear-gradient(to bottom,rgba(0,0,0,.72),transparent)}
+.bottombar{bottom:0;align-items:flex-end;padding-top:42px;background:linear-gradient(to top,rgba(0,0,0,.82),transparent)}
+.stage.idle .topbar,.stage.idle .bottombar{opacity:0;transform:translateY(8px);pointer-events:none}
+.brand{font-size:14px;letter-spacing:.08em;color:#f2efe8;white-space:nowrap;text-shadow:0 1px 8px #000}
+.spacer{flex:1}
+button{border:1px solid rgba(255,255,255,.24);border-radius:5px;background:rgba(15,17,18,.72);color:#f4f1e8;min-height:34px;padding:0 11px;font:inherit;font-size:13px;cursor:pointer;backdrop-filter:blur(8px)}
+button:hover,button:focus-visible{border-color:rgba(255,255,255,.72);background:rgba(35,37,37,.86);outline:none}
+button.icon{width:38px;padding:0;font-size:17px}
+button.active{border-color:#d8c58b;color:#f2d58f;background:rgba(93,72,29,.62)}
+.meta{display:flex;align-items:center;gap:10px;color:rgba(255,255,255,.72);font-size:12px;text-shadow:0 1px 7px #000;white-space:nowrap}
+.status{max-width:40vw;overflow:hidden;text-overflow:ellipsis}
+.progress{position:absolute;left:18px;right:18px;bottom:69px;height:3px;background:rgba(255,255,255,.24);cursor:pointer;border-radius:3px}
+.progress i{display:block;width:0;height:100%;background:#d8c58b;border-radius:3px}
+.hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 16px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.58);border-radius:5px;color:#eee;font-size:14px;pointer-events:none;opacity:0;transition:opacity .2s ease}
+.stage.show-hint .hint{opacity:1}
+@media(max-width:640px){.topbar,.bottombar{padding-left:10px;padding-right:10px}.progress{left:10px;right:10px}.brand{font-size:12px}.meta{font-size:11px;gap:5px}.status{display:none}button{padding:0 8px}}
+</style>
+</head>
+<body>
+<main class="stage" id="stage">
+  <video id="film" playsinline preload="auto" muted></video>
+  <div class="hint" id="hint">点击画面开始播放</div>
+  <div class="topbar">
+    <div class="brand">圆明园 · 九州清晏</div>
+    <div class="spacer"></div>
+    <button id="smooth" class="active" title="切换到 1080p 60fps 流畅版">60fps</button>
+    <button id="cinema" title="切换到 4K 24fps 电影版">4K</button>
+  </div>
+  <div class="bottombar">
+    <button id="play" class="icon" title="播放/暂停" aria-label="播放或暂停">▶</button>
+    <button id="mute" class="icon" title="静音/恢复声音" aria-label="静音或恢复声音">🔇</button>
+    <div class="meta"><span id="time">00:00 / 00:30</span><span id="status" class="status">准备就绪</span></div>
+    <div class="spacer"></div>
+    <button id="fullscreen" class="icon" title="全屏" aria-label="全屏">⛶</button>
+    <div class="meta"><span id="quality">60fps · 1080p</span><span id="frames">掉帧 0</span></div>
+  </div>
+  <div class="progress" id="progress" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0"><i id="bar"></i></div>
+</main>
+<script>
+(() => {
+  const stage = document.querySelector('#stage');
+  const film = document.querySelector('#film');
+  const hint = document.querySelector('#hint');
+  const play = document.querySelector('#play');
+  const mute = document.querySelector('#mute');
+  const smooth = document.querySelector('#smooth');
+  const cinema = document.querySelector('#cinema');
+  const fullscreen = document.querySelector('#fullscreen');
+  const progress = document.querySelector('#progress');
+  const bar = document.querySelector('#bar');
+  const time = document.querySelector('#time');
+  const status = document.querySelector('#status');
+  const quality = document.querySelector('#quality');
+  const frames = document.querySelector('#frames');
+  const sources = {smooth: 'preview60.mp4', cinema: 'cinema24.mp4'};
+  let mode = location.hash.toLowerCase() === '#4k' ? 'cinema' : 'smooth';
+  let hideTimer;
+
+  const fmt = seconds => {
+    const s = Math.max(0, Number(seconds) || 0);
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  };
+  const setStatus = text => { status.textContent = text; };
+  const refreshOverlay = () => {
+    const duration = Number.isFinite(film.duration) ? film.duration : 30;
+    const current = film.currentTime || 0;
+    time.textContent = `${fmt(current)} / ${fmt(duration)}`;
+    bar.style.width = `${Math.min(100, current / duration * 100)}%`;
+    progress.setAttribute('aria-valuenow', current.toFixed(2));
+    play.textContent = film.paused ? '▶' : 'Ⅱ';
+    mute.textContent = film.muted ? '🔇' : '🔊';
+    document.title = `九州清晏 · ${mode === 'cinema' ? '4K' : '流畅版'} · ${fmt(current)}`;
+  };
+  const wake = () => {
+    stage.classList.remove('idle');
+    clearTimeout(hideTimer);
+    if (!film.paused) hideTimer = setTimeout(() => stage.classList.add('idle'), 2600);
+  };
+  const loadMode = (next, autoplay = true) => {
+    if (next === mode && film.src) return;
+    const keepTime = film.currentTime || 0;
+    mode = next;
+    smooth.classList.toggle('active', mode === 'smooth');
+    cinema.classList.toggle('active', mode === 'cinema');
+    quality.textContent = mode === 'cinema' ? '24fps · 4K' : '60fps · 1080p';
+    setStatus('正在切换画面版本…');
+    film.src = sources[mode];
+    film.load();
+    film.addEventListener('loadedmetadata', () => {
+      film.currentTime = Math.min(keepTime, Math.max(0, film.duration - .05));
+      refreshOverlay();
+      if (autoplay) film.play().catch(() => { film.muted = true; film.play().catch(() => {}); });
+    }, {once: true});
+  };
+  const togglePlay = () => film.paused ? film.play().catch(() => { hint.textContent = '点击播放按钮开始'; stage.classList.add('show-hint'); }) : film.pause();
+  const seek = event => {
+    const rect = progress.getBoundingClientRect();
+    film.currentTime = Math.max(0, Math.min(film.duration || 30, (event.clientX - rect.left) / rect.width * (film.duration || 30)));
+    wake();
+  };
+
+  film.addEventListener('loadedmetadata', () => { setStatus('已加载'); refreshOverlay(); });
+  film.addEventListener('canplay', () => { setStatus(film.paused ? '点击播放' : '播放中'); });
+  film.addEventListener('playing', () => { hint.classList.remove('show-hint'); setStatus('播放中'); wake(); refreshOverlay(); });
+  film.addEventListener('pause', () => { setStatus('已暂停'); stage.classList.remove('idle'); refreshOverlay(); });
+  film.addEventListener('waiting', () => setStatus('缓冲中…'));
+  film.addEventListener('ended', () => { setStatus('播放结束'); stage.classList.remove('idle'); refreshOverlay(); });
+  film.addEventListener('timeupdate', refreshOverlay);
+  film.addEventListener('volumechange', refreshOverlay);
+  film.addEventListener('error', () => setStatus('视频加载失败，请检查文件是否在 playback 文件夹'));
+  play.addEventListener('click', togglePlay);
+  mute.addEventListener('click', () => { film.muted = !film.muted; if (!film.muted && film.paused) togglePlay(); refreshOverlay(); wake(); });
+  smooth.addEventListener('click', () => loadMode('smooth'));
+  cinema.addEventListener('click', () => loadMode('cinema'));
+  fullscreen.addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.()));
+  progress.addEventListener('pointerdown', seek);
+  stage.addEventListener('pointermove', wake);
+  stage.addEventListener('click', event => { if (event.target === film) { togglePlay(); wake(); } });
+  window.addEventListener('hashchange', () => loadMode(location.hash.toLowerCase() === '#4k' ? 'cinema' : 'smooth'));
+  window.addEventListener('keydown', event => {
+    if (event.code === 'Space') { event.preventDefault(); togglePlay(); }
+    if (event.key.toLowerCase() === 'm') mute.click();
+    if (event.key.toLowerCase() === 'f') fullscreen.click();
+  });
+  const updateFrameStats = () => {
+    if (film.getVideoPlaybackQuality) {
+      const q = film.getVideoPlaybackQuality();
+      frames.textContent = `掉帧 ${q.droppedVideoFrames || 0}`;
+    }
+    if (film.requestVideoFrameCallback) film.requestVideoFrameCallback(updateFrameStats);
+  };
+  film.src = sources[mode];
+  film.load();
+  film.muted = true;
+  film.play().catch(() => { hint.classList.add('show-hint'); setStatus('点击播放'); });
+  updateFrameStats();
+  refreshOverlay();
+})();
+</script>
+</body>
+</html>
