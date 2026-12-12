@@ -1,0 +1,6 @@
+* text=auto
+*.blend binary
+*.mp4 binary
+*.jpg binary
+*.npy binary
+*.wav binary

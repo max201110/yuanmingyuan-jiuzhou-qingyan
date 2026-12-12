@@ -1,0 +1,36 @@
+{
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+    {
+      "codec_name": "h264",
+      "width": 3840,
+      "height": 2160,
+      "r_frame_rate": "24/1",
+      "time_base": "1/12288",
+      "duration": "30.000000",
+      "nb_frames": "720"
+    },
+    {
+      "codec_name": "aac",
+      "sample_rate": "48000",
+      "channels": 2,
+      "r_frame_rate": "0/0",
+      "time_base": "1/48000",
+      "duration": "30.000000",
+      "nb_frames": "1408"
+    }
+  ],
+  "format": {
+    "duration": "30.000000",
+    "size": "137353798"
+  },
+  "audit": {
+    "frames": 720,
+    "uniform_pts": true,
+    "motion_duplicate_pairs": 0,
+    "max_yaw_step": 3.0376310107147972,
+    "max_distance_step": 0.5796803349641879,
+    "max_original_pose_error": 1.4210854715202004e-14
+  }
+}

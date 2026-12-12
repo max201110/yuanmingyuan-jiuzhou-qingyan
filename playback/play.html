@@ -1,0 +1,7 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>九州清晏</title><style>*{margin:0;background:#000}video{display:block;width:100vw;height:100vh;object-fit:contain}</style><video id="film" preload="auto" controls playsinline autoplay src="preview60.mp4"></video><script>
+const film=document.querySelector('video');if(location.hash==='#4k')film.src='cinema24.mp4';
+function stats(){const q=film.getVideoPlaybackQuality();document.title=`九州清晏 ${film.currentTime.toFixed(2)}s | ${q.totalVideoFrames} 帧 | 掉帧 ${q.droppedVideoFrames}`;}
+film.ontimeupdate=stats; film.onended=stats;film.ondblclick=()=>document.fullscreenElement?document.exitFullscreen():film.requestFullscreen();
+window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();film.paused?film.play():film.pause()}});
+film.play().catch(()=>{document.title='九州清晏 - 点击播放'});
+</script></html>
